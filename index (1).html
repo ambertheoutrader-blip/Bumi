@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Bumi Jelajah</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/Widgets/widgets.css">
+<style>
+:root{--ink:#eef3f7;--glass:rgba(8,18,30,.62);--sea:#2f9bd6;--sun:#ffb938}
+html,body{margin:0;height:100%;overflow:hidden;background:#06101a;color:var(--ink);font:14px/1.5 "Trebuchet MS",system-ui,sans-serif;touch-action:none}
+#map{position:absolute;inset:0;touch-action:none}
+.hud{position:absolute;z-index:5;background:var(--glass);backdrop-filter:blur(6px);border-radius:10px;padding:6px 10px}
+#info{top:8px;left:8px;font-size:12px;max-width:62vw;font-variant-numeric:tabular-nums}
+#menu{top:8px;right:8px;z-index:8;padding:8px 14px;font-size:18px}
+#bar{top:54px;right:8px;display:none;flex-wrap:wrap;gap:6px;max-width:80vw;justify-content:flex-end}
+button,select,input{font:inherit;border:0;border-radius:8px;padding:7px 11px;background:#17324a;color:var(--ink)}
+button{background:var(--sea);color:#04121d;font-weight:700;cursor:pointer}
+#co{width:110px}
+#dot{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff8;z-index:4;pointer-events:none}
+#joy{position:absolute;z-index:6;left:22px;bottom:70px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid #fff6;touch-action:none;display:none}
+#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#ffffffaa;pointer-events:none}
+#rb{position:absolute;z-index:6;right:16px;bottom:70px;display:none;flex-direction:column;gap:8px;touch-action:none}
+#rb button{width:66px;height:66px;border-radius:50%;padding:0;font-size:14px}
+#ov{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 120%,#1c5d8c,#06101a 70%);overflow:auto;touch-action:auto}
+#card{width:min(440px,90vw);padding:20px}
+h1{margin:0 0 4px;font-size:30px}
+#card p,#card li{color:#b9cbd9;margin:4px 0}
+#key{width:calc(100% - 22px);margin:10px 0}
+#go{width:100%;padding:12px;background:var(--sun)}
+#err{color:#ff8a7a;min-height:20px}
+#load{left:50%;bottom:210px;transform:translateX(-50%);display:none}
+#mm{position:absolute;z-index:6;left:50%;bottom:62px;width:132px;height:132px;margin-left:-66px;border-radius:14px;overflow:hidden;border:2px solid #fff7;background:#0b2233}
+#mm.big{position:fixed;z-index:9;inset:56px 10px 12px;width:auto;height:auto;margin:0;border-radius:12px}
+#mmap{position:absolute;inset:0;background:#0b2233}
+#mmb,#mmh{display:none;position:absolute;z-index:1000;left:0;right:0;text-align:center}
+#mm.big #mmb{display:flex;bottom:22px;gap:8px;justify-content:center}
+#mm.big #mmh{display:block;top:8px;color:#fff;font-size:13px;text-shadow:0 1px 3px #000;pointer-events:none}
+#mm:not(.big) .leaflet-control-zoom{display:none}
+#mm .leaflet-control-attribution{font-size:8px}
+#mmgo:disabled{opacity:.5}
+</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+</head>
+<body>
+<div id="map"></div><div id="dot"></div>
+<div id="info" class="hud" style="display:none"></div>
+<button id="menu" style="display:none">☰</button>
+<div id="bar" class="hud">
+ <select id="pl"></select><button id="tp">Pergi</button>
+ <input id="co" placeholder="lat, lon"><button id="md">Mode: Jalan</button>
+ <button id="sl">Lambat</button><button id="sf">Cepat</button>
+</div>
+<div id="load" class="hud">Memuat peta 3D…</div>
+<div id="joy"><div id="knob"></div></div>
+<div id="rb"><button id="bu">Lompat</button><button id="bd">Turun</button></div>
+<div id="mm" style="display:none"><div id="mmap"></div><div id="mmh"></div>
+ <div id="mmb"><button id="mmgo" disabled>Teleport ke sini</button><button id="mmx">Tutup</button></div></div>
+<div id="ov"><div id="card" class="hud" style="position:static">
+ <h1>Bumi Jelajah</h1>
+ <p>Jelajahi dunia nyata dari sudut pandang orang pertama. Bentuk bangunan dan tinggi daratan sama dengan Google Earth.</p>
+ <input id="key" type="password" placeholder="Token Cesium ion (gratis) atau Google API key">
+ <button id="go">Mulai menjelajah</button><div id="err"></div>
+ <ul><li>HP: joystick kiri untuk jalan, geser jari di layar untuk melihat, Lompat di kanan</li>
+ <li>Tombol ☰ untuk pindah tempat, ganti mode terbang, dan atur kecepatan</li>
+ <li>Ketuk mini map di bawah untuk membuka peta besar, pilih tujuan, lalu Teleport</li>
+ <li>Komputer: klik layar, WASD jalan, Spasi lompat, Shift lari, F terbang</li></ul>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>window.CESIUM_BASE_URL='https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/';</script>
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/Cesium.js"></script>
+<script>
+const $=id=>document.getElementById(id), E=Cesium.Cartesian3, C=Cesium.Cartographic;
+const sc=(a,k)=>E.multiplyByScalar(a,k,new E()), ad=(a,b)=>E.add(a,b,new E());
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const touch='ontouchstart' in window;
+const PLACES={'Monas, Jakarta':[-6.1754,106.8272],'Candi Borobudur':[-7.6079,110.2038],
+ 'Gunung Bromo':[-7.9425,112.953],'Tanah Lot, Bali':[-8.6212,115.0868],
+ 'Menara Eiffel':[48.8584,2.2945],'Times Square, New York':[40.758,-73.9855],
+ 'Grand Canyon':[36.1069,-112.1129],'Gunung Fuji':[35.3606,138.7274]};
+for(const n in PLACES)$('pl').add(new Option(n,n));
+
+const S={pos:null,h:0,p:0,mode:'walk',speed:60,vy:0,jump:0,ground:undefined};
+const keys={},J={x:0,y:0},T={u:0,d:0};
+let viewer,ts,last=performance.now(),lastSample=0,lastHud=0,fails=0,lastErr='';
+
+function teleport(lat,lon){S.pos=E.fromDegrees(lon,lat,S.mode==='walk'?250:1200);S.h=0;S.p=S.mode==='walk'?0:-.35;S.ground=undefined;S.jump=0;S.vy=0;}
+
+async function start(key){
+  const viaGoogle=key.startsWith('AIza');
+  if(viaGoogle)Cesium.GoogleMaps.defaultApiKey=key;else Cesium.Ion.defaultAccessToken=key;
+  viewer=new Cesium.Viewer('map',{globe:false,baseLayer:false,baseLayerPicker:false,geocoder:false,homeButton:false,
+    sceneModePicker:false,navigationHelpButton:false,animation:false,timeline:false,fullscreenButton:false,
+    infoBox:false,selectionIndicator:false});
+  viewer.scene.screenSpaceCameraController.enableInputs=false;
+  viewer.scene.skyAtmosphere.show=true;
+  if(touch)viewer.resolutionScale=.75;
+  if(!viaGoogle)ts=await Cesium.Cesium3DTileset.fromIonAssetId(2275207);
+  else try{ts=await Cesium.createGooglePhotorealistic3DTileset({onlyUsingWithGoogleGeocoder:true});}
+  catch(e){ts=await Cesium.Cesium3DTileset.fromUrl('https://tile.googleapis.com/v1/3dtiles/root.json?key='+key,{showCreditsOnScreen:true});}
+  if(touch)ts.maximumScreenSpaceError=24;
+  ts.tileFailed.addEventListener(e=>{fails++;lastErr=String(e.message||'');});
+  viewer.scene.primitives.add(ts);
+  $('load').style.display='block';
+  teleport(...PLACES['Monas, Jakarta']);
+  viewer.clock.onTick.addEventListener(()=>{try{tick();}catch(e){lastErr='Galat: '+e.message;console.error(e);}});
+  viewer.scene.postRender.addEventListener(()=>{
+    const now=performance.now();
+    if(now-lastSample<150||!viewer.scene.sampleHeightSupported)return;
+    lastSample=now;
+    try{S.ground=viewer.scene.sampleHeight(C.fromCartesian(S.pos));}catch(e){}
+  });
+  bindInput();
+  initMini();
+}
+
+function tick(){
+  const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;
+  const cam=viewer.camera,s=S;
+  cam.setView({destination:s.pos,orientation:{heading:s.h,pitch:s.p,roll:0}});
+  const f=clamp((keys.KeyW?1:0)-(keys.KeyS?1:0)-J.y,-1,1), r=clamp((keys.KeyD?1:0)-(keys.KeyA?1:0)+J.x,-1,1);
+  const fk=keys.ShiftLeft||keys.ShiftRight, jf=Math.hypot(J.x,J.y)>.95;
+  if(s.mode==='fly'){
+    const up=Cesium.Ellipsoid.WGS84.geodeticSurfaceNormal(s.pos,new E());
+    const v=s.speed*(fk?5:1)*dt, u=(keys.Space||T.u?1:0)-(keys.ControlLeft||keys.KeyC||T.d?1:0);
+    s.pos=ad(s.pos,ad(ad(sc(cam.directionWC,f*v),sc(cam.rightWC,r*v)),sc(up,u*v)));
+    const c=C.fromCartesian(s.pos);
+    if(s.ground!==undefined&&c.height<s.ground+2){c.height=s.ground+2;s.pos=C.toCartesian(c);}
+  }else{
+    const m=Cesium.Transforms.eastNorthUpToFixedFrame(s.pos);
+    const col=i=>E.fromCartesian4(Cesium.Matrix4.getColumn(m,i,new Cesium.Cartesian4()),new E());
+    const e=col(0),n=col(1),v=(fk||jf?9:4.5)*dt;
+    const fw=ad(sc(e,Math.sin(s.h)),sc(n,Math.cos(s.h))), rt=ad(sc(e,Math.cos(s.h)),sc(n,-Math.sin(s.h)));
+    s.pos=ad(s.pos,ad(sc(fw,f*v),sc(rt,r*v)));
+    if((keys.Space||T.u)&&s.jump===0&&s.vy===0)s.vy=7;
+    s.vy-=22*dt;s.jump+=s.vy*dt;if(s.jump<0){s.jump=0;s.vy=0;}
+    const c=C.fromCartesian(s.pos);
+    if(s.ground!==undefined){
+      const d=s.ground+1.7+s.jump-c.height;
+      c.height+=d>0?Math.min(d,40*dt+Math.abs(s.vy)*dt):Math.max(d,-90*dt);
+    }
+    s.pos=C.toCartesian(c);
+  }
+  if(now-lastHud>250){lastHud=now;hud();}
+}
+
+function hud(){
+  const c=C.fromCartesian(S.pos),D=Cesium.Math.toDegrees,st=ts.statistics;
+  const ready=st.numberOfTilesWithContentReady,pend=st.numberOfPendingRequests;
+  if(ready>0)$('load').style.display='none';
+  const agl=S.ground!==undefined?Math.max(0,c.height-S.ground):NaN;
+  const kmh=S.mode==='fly'?S.speed*3.6:16;
+  $('info').innerHTML=`${D(c.latitude).toFixed(5)}, ${D(c.longitude).toFixed(5)}<br>`+
+   `Tinggi ${c.height.toFixed(0)} m${isNaN(agl)?'':' · tanah '+agl.toFixed(0)+' m'}<br>`+
+   `${S.mode==='fly'?'Terbang '+kmh.toFixed(0)+' km/jam':'Jalan kaki'} · arah ${((D(S.h)%360+360)%360).toFixed(0)}°<br>`+
+   `<small>kamera ${viewer.camera.positionCartographic.height.toFixed(0)} m · tile ${ready??'?'} siap, ${pend??'?'} antre, ${fails} gagal`+
+   `${lastErr?'<br>'+lastErr.slice(0,80):''}</small>`;
+  mmUpdate();
+}
+
+function setMode(m){
+  S.mode=m;S.jump=0;S.vy=0;
+  $('md').textContent='Mode: '+(m==='fly'?'Terbang':'Jalan');
+  $('bu').textContent=m==='fly'?'Naik':'Lompat';
+  $('bd').style.display=m==='fly'?'block':'none';
+  if(m==='walk')S.p=clamp(S.p,-1.5,1.5);
+}
+
+function bindInput(){
+  const cv=viewer.canvas;
+  addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyM'&&mm&&e.target.tagName!=='INPUT')setBig(!big);if(e.code==='KeyF'&&e.target.tagName!=='INPUT')setMode(S.mode==='fly'?'walk':'fly');});
+  addEventListener('keyup',e=>keys[e.code]=false);
+  cv.addEventListener('click',()=>{if(!touch)cv.requestPointerLock();});
+  addEventListener('mousemove',e=>{if(document.pointerLockElement){S.h+=e.movementX*.0022;S.p=clamp(S.p-e.movementY*.0022,-1.5,1.5);}});
+  addEventListener('wheel',e=>{S.speed=clamp(S.speed*(e.deltaY<0?1.25:.8),5,300000);});
+  let lk=null;
+  cv.addEventListener('touchstart',e=>{if(!lk){const t=e.changedTouches[0];lk={id:t.identifier,x:t.clientX,y:t.clientY};}},{passive:true});
+  cv.addEventListener('touchmove',e=>{for(const t of e.changedTouches)if(lk&&t.identifier===lk.id){
+    S.h+=(t.clientX-lk.x)*.005;S.p=clamp(S.p-(t.clientY-lk.y)*.005,-1.5,1.5);lk.x=t.clientX;lk.y=t.clientY;}},{passive:true});
+  const le=e=>{for(const t of e.changedTouches)if(lk&&t.identifier===lk.id)lk=null;};
+  cv.addEventListener('touchend',le);cv.addEventListener('touchcancel',le);
+  const joy=$('joy'),knob=$('knob');let jid=null;
+  const jm=t=>{const b=joy.getBoundingClientRect(),R=b.width/2;let dx=t.clientX-(b.left+R),dy=t.clientY-(b.top+R);
+    const d=Math.hypot(dx,dy);if(d>R){dx*=R/d;dy*=R/d;}J.x=dx/R;J.y=dy/R;knob.style.transform=`translate(${dx}px,${dy}px)`;};
+  joy.addEventListener('touchstart',e=>{e.preventDefault();jid=e.changedTouches[0].identifier;jm(e.changedTouches[0]);},{passive:false});
+  joy.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===jid)jm(t);},{passive:false});
+  const je=e=>{for(const t of e.changedTouches)if(t.identifier===jid){jid=null;J.x=J.y=0;knob.style.transform='';}};
+  joy.addEventListener('touchend',je);joy.addEventListener('touchcancel',je);
+  for(const [id,k] of [['bu','u'],['bd','d']]){const b=$(id);
+    b.addEventListener('touchstart',e=>{e.preventDefault();T[k]=1;},{passive:false});
+    b.addEventListener('touchend',()=>{T[k]=0;});b.addEventListener('touchcancel',()=>{T[k]=0;});}
+  if(touch){$('joy').style.display='block';$('rb').style.display='flex';}
+  $('menu').onclick=()=>{const b=$('bar');b.style.display=b.style.display==='flex'?'none':'flex';};
+  $('tp').onclick=()=>{teleport(...PLACES[$('pl').value]);$('bar').style.display='none';};
+  $('md').onclick=()=>setMode(S.mode==='fly'?'walk':'fly');
+  $('sl').onclick=()=>{S.speed=clamp(S.speed*.6,5,300000);};
+  $('sf').onclick=()=>{S.speed=clamp(S.speed*1.6,5,300000);};
+  $('co').onkeydown=e=>{if(e.key!=='Enter')return;const m=$('co').value.match(/(-?\d+(\.\d+)?)\s*[, ]\s*(-?\d+(\.\d+)?)/);
+    if(m){teleport(+m[1],+m[3]);$('co').blur();}};
+  setMode('walk');
+}
+
+let mm,pm,tm,big=false,target=null;
+const ll=()=>{const c=C.fromCartesian(S.pos),D=Cesium.Math.toDegrees;return [D(c.latitude),D(c.longitude)];};
+function initMini(){
+  if(typeof L==='undefined')return;
+  $('mm').style.display='block';
+  mm=L.map('mmap',{attributionControl:false,zoomSnap:.5,worldCopyJump:true});
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(mm);
+  L.control.attribution({prefix:false}).addTo(mm);
+  const p=ll();mm.setView(p,16);
+  pm=L.marker(p,{interactive:false,icon:L.divIcon({className:'',iconSize:[22,22],iconAnchor:[11,11],
+    html:'<div id="pa" style="font-size:22px;line-height:22px;text-align:center;color:#ff3b30;text-shadow:0 0 3px #fff">▲</div>'})}).addTo(mm);
+  mm.on('click',e=>{
+    if(!big){setBig(true);return;}
+    target=e.latlng;
+    if(tm)tm.setLatLng(target);else tm=L.circleMarker(target,{radius:9,color:'#fff',weight:2,fillColor:'#ffb938',fillOpacity:1}).addTo(mm);
+    $('mmgo').disabled=false;
+    $('mmh').textContent='Tujuan: '+target.lat.toFixed(4)+', '+target.lng.toFixed(4);
+  });
+  $('mmgo').onclick=()=>{if(!target)return;teleport(target.lat,target.lng);setBig(false);};
+  $('mmx').onclick=()=>setBig(false);
+  setBig(false);
+}
+function setBig(b){
+  big=b;$('mm').classList.toggle('big',b);
+  if(b&&document.exitPointerLock)document.exitPointerLock();
+  for(const h of ['dragging','touchZoom','doubleClickZoom','scrollWheelZoom','boxZoom','keyboard'])mm[h][b?'enable':'disable']();
+  mm.invalidateSize();
+  mm.setView(ll(),b?12:16,{animate:false});
+  if(!b&&tm){mm.removeLayer(tm);tm=null;target=null;$('mmgo').disabled=true;}
+  $('mmh').textContent='Ketuk peta untuk memilih tujuan';
+}
+function mmUpdate(){
+  if(!mm)return;
+  const p=ll();pm.setLatLng(p);
+  const a=document.getElementById('pa');if(a)a.style.transform='rotate('+Cesium.Math.toDegrees(S.h)+'deg)';
+  if(!big)mm.panTo(p,{animate:false});
+}
+
+$('key').value=(()=>{try{return localStorage.getItem('bj_key')||'';}catch(e){return '';}})();
+$('go').onclick=async()=>{
+  const k=$('key').value.trim();
+  if(!k){$('err').textContent='Isi dulu token Cesium ion kamu.';return;}
+  $('go').disabled=true;$('err').textContent='Menghubungkan…';
+  try{
+    try{localStorage.setItem('bj_key',k);}catch(e){}
+    await start(k);
+    $('ov').style.display='none';$('info').style.display='block';$('menu').style.display='block';
+  }catch(e){
+    $('go').disabled=false;
+    $('err').textContent='Gagal memuat: '+(e.message||e)+' (cek token dan aset Google Photorealistic 3D Tiles di akun Cesium ion)';
+    console.error(e);
+  }
+};
+</script>
+</body>
+</html>
