@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Bumi Jelajah</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/Widgets/widgets.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--ink:#eef3f7;--glass:rgba(8,18,30,.66);--sea:#2f9bd6;--sun:#ffb938}
+html,body{margin:0;height:100%;overflow:hidden;background:#06101a;color:var(--ink);font:14px/1.5 "Trebuchet MS",system-ui,sans-serif;touch-action:none}
+#map{position:absolute;inset:0;touch-action:none}
+.hud{position:absolute;z-index:5;background:var(--glass);backdrop-filter:blur(6px);border-radius:10px;padding:5px 9px}
+#info{top:8px;left:8px;font-size:11px;line-height:1.4;max-width:46vw;font-variant-numeric:tabular-nums}
+#menu,#mb{position:absolute;right:118px;width:44px;height:44px;padding:0;font-size:20px;z-index:8;border-radius:12px;background:var(--glass);color:var(--ink);border:2px solid #fff6}#menu{top:8px}#mb{top:58px}
+#bar{top:120px;right:8px;display:none;flex-wrap:wrap;gap:6px;max-width:78vw;justify-content:flex-end;z-index:8}
+button,select,input{font:inherit;border:0;border-radius:8px;padding:7px 11px;background:#17324a;color:var(--ink)}
+button{background:var(--sea);color:#04121d;font-weight:700;cursor:pointer}
+#dot{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff8;z-index:4;pointer-events:none}
+#toast{top:62px;left:50%;transform:translateX(-50%);display:none;font-size:13px;text-align:center;max-width:40vw}
+#joy{position:absolute;z-index:6;left:22px;bottom:70px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid #fff6;touch-action:none;display:none}
+#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#ffffffaa;pointer-events:none}
+#rb{position:absolute;z-index:6;right:16px;bottom:70px;display:none;flex-direction:column;align-items:flex-end;gap:6px;touch-action:none}
+#rb button{width:62px;height:62px;border-radius:50%;padding:0;font-size:14px}
+#rb #fm{width:auto;height:44px;border-radius:22px;padding:0 16px;background:var(--sun);font-size:15px}
+#sp{display:none;gap:8px}#rb #sp button{width:40px;height:40px;font-size:20px}
+@media (max-height:460px){#rb,#joy{bottom:50px}}
+#mm{position:absolute;z-index:6;top:8px;right:8px;width:104px;height:104px;border-radius:12px;overflow:hidden;border:2px solid #fff8;background:#0b2233}
+#mm.big{position:fixed;z-index:9;inset:8px;width:auto;height:auto}
+#mmap{position:absolute;inset:0}
+#mmt,#mmr,#mmb{display:none;position:absolute;z-index:1000;left:8px;right:8px}
+#mm.big #mmt{display:flex;top:8px;gap:6px}#mmt input{flex:1;min-width:0}
+#mmr{top:56px;max-height:40%;overflow:auto;background:var(--glass);border-radius:10px}
+#mmr:empty{display:none!important}#mm.big #mmr{display:block}
+#mmr div{padding:9px 11px;border-bottom:1px solid #fff2;font-size:13px}
+#mm.big #mmb{display:flex;bottom:16px;flex-direction:column;align-items:center;gap:6px}
+#mmh{background:var(--glass);border-radius:8px;padding:2px 8px;font-size:12px}#mmgo:disabled{opacity:.5}
+#mm:not(.big) .leaflet-control-zoom{display:none}#mm .leaflet-control-attribution{font-size:7px}
+#ov{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 120%,#1c5d8c,#06101a 70%);overflow:auto;touch-action:auto}
+#card{width:min(440px,90vw);padding:18px;position:static}
+h1{margin:0 0 4px;font-size:30px}#card p,#card li{color:#b9cbd9;margin:4px 0}
+#key{width:calc(100% - 22px);margin:10px 0}#go{width:100%;padding:12px;background:var(--sun)}#err{color:#ff8a7a;min-height:20px}
+#load{left:50%;bottom:200px;transform:translateX(-50%);display:none}
+.rw{display:flex;gap:8px}
+#rb #rn{background:#17324a;color:#fff;border:2px solid var(--sun)}#rb #rn.on{background:var(--sun);color:#04121d}
+#mp .pt{padding:5px 0 5px 14px;font-size:12px}#mp .pt button{padding:3px 9px;font-size:11px;margin:0 0 0 6px}
+#mp{display:none;position:fixed;z-index:9;inset:8px;overflow:auto;padding:12px;background:rgba(6,16,26,.95);border-radius:12px}
+.mi{padding:7px 0;border-bottom:1px solid #fff2;font-size:13px}.mi.d{opacity:.55}
+.pb{height:6px;border-radius:3px;background:#fff2;margin-top:4px}.pb i{display:block;height:100%;border-radius:3px;background:var(--sun)}
+#mp button{margin:4px 6px 6px 0}
+#info{max-width:52vw}
+</style>
+</head>
+<body>
+<div id="map"></div><div id="dot"></div>
+<div id="info" class="hud" style="display:none"></div>
+<div id="toast" class="hud"></div>
+<button id="mb" style="display:none">🎯</button><div id="mp"></div>
+<button id="menu" style="display:none">☰</button>
+<div id="bar" class="hud">
+ <select id="pl"></select><button id="tp">Pergi</button><button id="ac">🎲 Acak</button>
+ <select id="ql"><option value="hemat">Grafik: Hemat</option><option value="seimbang">Grafik: Seimbang</option><option value="tinggi">Grafik: Tinggi</option></select>
+ <select id="tb"><option value="0.6">Badan: Mungil</option><option value="1.2">Badan: Kecil</option><option value="1.7">Badan: Normal</option></select>
+ <select id="tm"><option value="auto">Waktu: Otomatis</option><option value="12">Waktu: Siang</option><option value="17.5">Waktu: Sore</option><option value="22">Waktu: Malam</option></select>
+ <button id="sl">Lambat</button><button id="sf">Cepat</button>
+</div>
+<div id="mm" style="display:none"><div id="mmap"></div>
+ <div id="mmt"><input id="mmq" placeholder="Cari tempat atau lat, lon"><button id="mms">Cari</button><button id="mmx">✕</button></div>
+ <div id="mmr"></div>
+ <div id="mmb"><span id="mmh">Ketuk peta atau penanda ⭘ untuk memilih tujuan</span><button id="mmgo" disabled>Teleport ke sini</button></div></div>
+<div id="load" class="hud">Memuat peta 3D…</div>
+<div id="joy"><div id="knob"></div></div>
+<div id="rb"><button id="fm">✈ Terbang</button><div id="sp"><button id="sl2">−</button><button id="sf2">+</button></div><div class="rw"><button id="rn">Lari</button><button id="bu">Lompat</button></div><button id="bd">Turun</button></div>
+<div id="ov"><div id="card" class="hud">
+ <h1>Bumi Jelajah</h1>
+ <p>Jelajahi dunia nyata dari sudut pandang orang pertama. Temukan landmark dunia dan kumpulkan semuanya.</p>
+ <input id="key" type="password" placeholder="Token Cesium ion (gratis) atau Google API key">
+ <button id="go">Mulai menjelajah</button><div id="err"></div>
+ <ul><li>Joystick kiri untuk jalan, geser layar untuk melihat, ✈ Terbang di kanan</li>
+ <li>Ketuk peta kecil di kanan atas untuk mencari tempat dan teleport</li>
+ <li>☰ untuk kualitas grafik, tinggi badan, dan lokasi cepat</li></ul>
+</div></div>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>window.CESIUM_BASE_URL='https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/';</script>
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/Cesium.js"></script>
+<script>
+const $=id=>document.getElementById(id),E=Cesium.Cartesian3,C=Cesium.Cartographic,D=Cesium.Math.toDegrees;
+const sc=(a,k)=>E.multiplyByScalar(a,k,new E()),ad=(a,b)=>E.add(a,b,new E());
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const touch='ontouchstart' in window;
+const sv=(k,v)=>{try{localStorage.setItem('bj_'+k,v);}catch(e){}},ld=(k,d)=>{try{return localStorage.getItem('bj_'+k)||d;}catch(e){return d;}};
+const LM=[['Monas, Jakarta',-6.1754,106.8272],['Candi Borobudur',-7.6079,110.2038],['Gunung Bromo',-7.9425,112.953],
+ ['Tanah Lot, Bali',-8.6212,115.0868],['Menara Eiffel',48.8584,2.2945],['Times Square, New York',40.758,-73.9855],
+ ['Grand Canyon',36.1069,-112.1129],['Gunung Fuji',35.3606,138.7274],['Colosseum, Roma',41.8902,12.4922],
+ ['Patung Liberty',40.6892,-74.0445],['Opera House Sydney',-33.8568,151.2153],['Burj Khalifa',25.1972,55.2744],
+ ['Taj Mahal',27.1751,78.0421],['Menara Petronas',3.1579,101.7116],['Machu Picchu',-13.1631,-72.545],['Tembok Besar China',40.4319,116.5704]];
+LM.forEach((p,i)=>$('pl').add(new Option(p[0],i)));
+const found=new Set(JSON.parse(ld('found','[]')));
+const Q={hemat:{fly:{res:1,sse:24},walk:{res:1.1,sse:10},fps:30,aa:false,fx:false,ao:false},
+ seimbang:{fly:{res:1.1,sse:14},walk:{res:1.4,sse:5},fps:0,aa:false,fx:false,ao:false},
+ tinggi:{fly:{res:1.4,sse:8},walk:{res:1.75,sse:3},fps:0,aa:true,fx:true,ao:true}};
+const S={pos:null,h:0,p:0,mode:'walk',speed:200,wm:1,run:false,tod:15,todMode:'auto',bob:0,vy:0,jump:0,ground:undefined,eye:+ld('eye','1.2'),dist:+ld('dist','0')};
+const keys={},J={x:0,y:0},T={u:0,d:0};
+const ST=Object.assign({walk:0,run:0,fly:0,jumps:0,alt:0,tele:0,orbs:0,rings:0,time:0},JSON.parse(ld('st','{}')));
+const done=new Set(JSON.parse(ld('done','[]')));
+let qk='seimbang',tg=[];
+let viewer,ts,last=performance.now(),lastSample=0,lastHud=0,fails=0,lastErr='',lmk=[];
+
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3800);}
+function teleport(lat,lon,nc){if(!nc)ST.tele++;S.pos=E.fromDegrees(lon,lat,S.mode==='walk'?250:1200);S.h=0;S.p=S.mode==='walk'?0:-.35;S.ground=undefined;S.jump=0;S.vy=0;}
+function applyQ(k){if(k)qk=k;const q=Q[qk],m=q[S.mode],v=viewer,pp=v.scene.postProcessStages;
+  v.resolutionScale=m.res;ts.maximumScreenSpaceError=m.sse;ts.dynamicScreenSpaceError=S.mode!=='walk';
+  v.targetFrameRate=q.fps||undefined;pp.fxaa.enabled=q.aa;pp.bloom.enabled=q.fx;pp.ambientOcclusion.enabled=q.ao;sv('q',qk);$('ql').value=qk;}
+
+async function start(key){
+  const viaGoogle=key.startsWith('AIza');
+  if(viaGoogle)Cesium.GoogleMaps.defaultApiKey=key;else Cesium.Ion.defaultAccessToken=key;
+  viewer=new Cesium.Viewer('map',{globe:false,baseLayer:false,baseLayerPicker:false,geocoder:false,homeButton:false,
+    sceneModePicker:false,navigationHelpButton:false,animation:false,timeline:false,fullscreenButton:false,infoBox:false,selectionIndicator:false});
+  const sn=viewer.scene;
+  sn.screenSpaceCameraController.enableInputs=false;sn.skyAtmosphere.show=true;initFx(sn);
+  if('msaaSamples' in sn)sn.msaaSamples=1;
+  viewer.camera.frustum.fov=Cesium.Math.toRadians(75);
+  if(!viaGoogle)ts=await Cesium.Cesium3DTileset.fromIonAssetId(2275207);
+  else try{ts=await Cesium.createGooglePhotorealistic3DTileset({onlyUsingWithGoogleGeocoder:true});}
+  catch(e){ts=await Cesium.Cesium3DTileset.fromUrl('https://tile.googleapis.com/v1/3dtiles/root.json?key='+key,{showCreditsOnScreen:true});}
+  ts.dynamicScreenSpaceError=true;
+  ts.cacheBytes=(touch?256:512)*1048576;ts.maximumCacheOverflowBytes=(touch?128:512)*1048576;
+  ts.tileFailed.addEventListener(e=>{fails++;lastErr=String(e.message||'');});
+  sn.primitives.add(ts);
+  applyQ(ld('q',touch?'seimbang':'tinggi'));$('tb').value=String(S.eye);
+  $('load').style.display='block';
+  teleport(LM[0][1],LM[0][2],1);
+  viewer.clock.onTick.addEventListener(()=>{try{tick();}catch(e){lastErr='Galat: '+e.message;console.error(e);}});
+  sn.postRender.addEventListener(()=>{
+    const now=performance.now(),w=S.mode==='walk';
+    if(!sn.sampleHeightSupported||now-lastSample<(w?220:600))return;
+    if(!w&&C.fromCartesian(S.pos).height>1500)return;
+    lastSample=now;
+    try{S.ground=sn.sampleHeight(C.fromCartesian(S.pos));}catch(e){}
+  });
+  bindInput();initMini();
+}
+
+function tick(){
+  const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;
+  const cam=viewer.camera,s=S;
+  cam.setView({destination:s.pos,orientation:{heading:s.h,pitch:s.p,roll:0}});
+  const f=clamp((keys.KeyW?1:0)-(keys.KeyS?1:0)-J.y,-1,1),r=clamp((keys.KeyD?1:0)-(keys.KeyA?1:0)+J.x,-1,1);
+  const fk=keys.ShiftLeft||keys.ShiftRight,jf=Math.hypot(J.x,J.y)>.95,p0=s.pos;
+  if(s.mode==='fly'){
+    const up=Cesium.Ellipsoid.WGS84.geodeticSurfaceNormal(s.pos,new E());
+    const v=s.speed*(fk||s.run?4:1)*dt,u=(keys.Space||T.u?1:0)-(keys.ControlLeft||keys.KeyC||T.d?1:0);
+    s.pos=ad(s.pos,ad(ad(sc(cam.directionWC,f*v),sc(cam.rightWC,r*v)),sc(up,u*v)));
+    const dm=E.distance(p0,s.pos);s.dist+=dm;ST.fly+=dm;
+    const c=C.fromCartesian(s.pos);
+    if(s.ground!==undefined&&c.height<s.ground+2){c.height=s.ground+2;s.pos=C.toCartesian(c);}
+  }else{
+    const m=Cesium.Transforms.eastNorthUpToFixedFrame(s.pos);
+    const col=i=>E.fromCartesian4(Cesium.Matrix4.getColumn(m,i,new Cesium.Cartesian4()),new E());
+    const run=fk||jf||s.run,mag=Math.min(1,Math.hypot(f,r)),e=col(0),n=col(1),v=(run?7.5:3.5)*s.wm*dt;
+    const fw=ad(sc(e,Math.sin(s.h)),sc(n,Math.cos(s.h))),rt=ad(sc(e,Math.cos(s.h)),sc(n,-Math.sin(s.h)));
+    s.pos=ad(s.pos,ad(sc(fw,f*v),sc(rt,r*v)));
+    const dm=E.distance(p0,s.pos);s.dist+=dm;if(run)ST.run+=dm;else ST.walk+=dm;
+    if((keys.Space||T.u)&&s.jump===0&&s.vy===0){s.vy=5;ST.jumps++;}
+    s.vy-=18*dt;s.jump+=s.vy*dt;if(s.jump<0){s.jump=0;s.vy=0;}
+    const c=C.fromCartesian(s.pos);
+    if(s.ground!==undefined){
+      s.bob+=dt*(run?12:8)*mag;const d=s.ground+s.eye+s.jump+Math.sin(s.bob)*(run?.05:.03)*mag-c.height;
+      c.height+=d>0?Math.min(d,40*dt+Math.abs(s.vy)*dt):Math.max(d,-90*dt);
+    }
+    s.pos=C.toCartesian(c);
+  }
+  cam.frustum.fov+=(Cesium.Math.toRadians(75+(s.run||fk||jf?8:0))-cam.frustum.fov)*Math.min(1,dt*6);
+  ST.time+=dt;updateFx(dt);checkRings();
+  if(now-lastHud>400){lastHud=now;hud();}
+}
+
+function hud(){
+  const c=C.fromCartesian(S.pos),lat=D(c.latitude),lon=D(c.longitude),st=ts.statistics;
+  const ready=st.numberOfTilesWithContentReady,pend=st.numberOfPendingRequests;
+  if(ready>0)$('load').style.display='none';
+  const agl=S.ground!==undefined?Math.max(0,c.height-S.ground):NaN;
+  ST.alt=Math.max(ST.alt,c.height);
+  LM.forEach((p,i)=>{if(found.has(p[0]))return;
+    if(Math.hypot((p[1]-lat)*111000,(p[2]-lon)*111000*Math.cos(lat*Math.PI/180))<450){
+      found.add(p[0]);sv('found',JSON.stringify([...found]));toast('📍 Ditemukan: '+p[0]+' ('+found.size+'/'+LM.length+')');
+      if(lmk[i])lmk[i].setStyle({fillColor:'#ffb938'});}});
+  for(const o of [...tg])if(o.t==='o'&&Math.hypot((o.la-lat)*111000,(o.lo-lon)*111000*Math.cos(lat*Math.PI/180))<10&&(isNaN(agl)||agl<40))grab(o);
+  for(const id in GM){const g=GM[id];g.pts.forEach((q,i)=>{const k=id+'|'+i;if(vis.has(k))return;
+    if(Math.hypot((q[1]-lat)*111000,(q[2]-lon)*111000*Math.cos(lat*Math.PI/180))<(g.r||600)&&(!g.w||isNaN(agl)||agl<60)){
+      vis.add(k);sv('vis',JSON.stringify([...vis]));toast('📌 '+q[0]+' ('+gv(id)+'/'+g.pts.length+')');}});}
+  const best=chkMissions(),x=xp(),hh=Math.floor(S.tod),mi=Math.floor((S.tod-hh)*60);
+  const d0=new Date(),jd=Cesium.JulianDate.fromDate(new Date(Date.UTC(d0.getUTCFullYear(),d0.getUTCMonth(),d0.getUTCDate())));
+  viewer.clock.currentTime=Cesium.JulianDate.addSeconds(jd,(((S.tod-lon/15)%24+24)%24)*3600,new Cesium.JulianDate());
+  sv('dist',S.dist.toFixed(0));sv('st',JSON.stringify(ST));
+  $('info').innerHTML=`${lat.toFixed(4)}, ${lon.toFixed(4)} · 🕒${hh}:${String(mi).padStart(2,'0')}<br>Tinggi ${c.height.toFixed(0)} m${isNaN(agl)?'':' · tanah '+agl.toFixed(0)}<br>`+
+   `${S.mode==='fly'?'Terbang '+(S.speed*(S.run?4:1)*3.6).toFixed(0)+' km/j':(S.run?'Lari':'Jalan')+' x'+S.wm.toFixed(1)} · ${((D(S.h)%360+360)%360).toFixed(0)}°<br>`+
+   `📍 ${found.size}/${LM.length} · Lv${1+Math.floor(Math.sqrt(x/60))} · ${(S.dist/1000).toFixed(1)} km`+
+   `${best?'<br>🎯 '+best.t+' '+fmt(best,val(best)):''}<br><small>tile ${ready??'?'}/${pend??'?'}/${fails}${lastErr?' '+lastErr.slice(0,50):''}</small>`;
+  mmUpdate(lat,lon);
+}
+
+function setMode(m){
+  S.mode=m;S.jump=0;S.vy=0;S.run=false;$('rn').classList.remove('on');$('rn').textContent=m==='fly'?'Turbo':'Lari';if(viewer&&ts)applyQ();
+  $('bu').textContent=m==='fly'?'Naik':'Lompat';
+  $('bd').style.display=m==='fly'?'block':'none';
+  $('sp').style.display=m==='fly'?'flex':'none';
+  $('fm').textContent=m==='fly'?'🚶 Jalan':'✈ Terbang';
+}
+function toggleMode(){
+  if(S.mode==='walk'){const c=C.fromCartesian(S.pos);c.height+=40;S.pos=C.toCartesian(c);setMode('fly');}else setMode('walk');
+}
+
+function bindInput(){
+  const cv=viewer.canvas;
+  addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;keys[e.code]=true;
+    if(e.code==='KeyF')toggleMode();if(e.code==='KeyR'){S.run=!S.run;$('rn').classList.toggle('on',S.run);}if(e.code==='KeyM')setBig(!big);});
+  addEventListener('keyup',e=>keys[e.code]=false);
+  cv.addEventListener('click',()=>{if(!touch)cv.requestPointerLock();});
+  addEventListener('mousemove',e=>{if(document.pointerLockElement){S.h+=e.movementX*.0022;S.p=clamp(S.p-e.movementY*.0022,-1.5,1.5);}});
+  addEventListener('wheel',e=>{S.speed=clamp(S.speed*(e.deltaY<0?1.25:.8),5,300000);});
+  let lk=null;
+  cv.addEventListener('touchstart',e=>{if(!lk){const t=e.changedTouches[0];lk={id:t.identifier,x:t.clientX,y:t.clientY};}},{passive:true});
+  cv.addEventListener('touchmove',e=>{for(const t of e.changedTouches)if(lk&&t.identifier===lk.id){
+    S.h+=(t.clientX-lk.x)*.005;S.p=clamp(S.p-(t.clientY-lk.y)*.005,-1.5,1.5);lk.x=t.clientX;lk.y=t.clientY;}},{passive:true});
+  const le=e=>{for(const t of e.changedTouches)if(lk&&t.identifier===lk.id)lk=null;};
+  cv.addEventListener('touchend',le);cv.addEventListener('touchcancel',le);
+  const joy=$('joy'),knob=$('knob');let jid=null;
+  const jm=t=>{const b=joy.getBoundingClientRect(),R=b.width/2;let dx=t.clientX-(b.left+R),dy=t.clientY-(b.top+R);
+    const d=Math.hypot(dx,dy);if(d>R){dx*=R/d;dy*=R/d;}J.x=dx/R;J.y=dy/R;knob.style.transform=`translate(${dx}px,${dy}px)`;};
+  joy.addEventListener('touchstart',e=>{e.preventDefault();jid=e.changedTouches[0].identifier;jm(e.changedTouches[0]);},{passive:false});
+  joy.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===jid)jm(t);},{passive:false});
+  const je=e=>{for(const t of e.changedTouches)if(t.identifier===jid){jid=null;J.x=J.y=0;knob.style.transform='';}};
+  joy.addEventListener('touchend',je);joy.addEventListener('touchcancel',je);
+  for(const [id,k] of [['bu','u'],['bd','d']]){const b=$(id);
+    b.addEventListener('touchstart',e=>{e.preventDefault();T[k]=1;},{passive:false});
+    b.addEventListener('touchend',()=>{T[k]=0;});b.addEventListener('touchcancel',()=>{T[k]=0;});}
+  if(touch)$('joy').style.display='block';
+  $('rb').style.display='flex';
+  $('menu').style.display='block';
+  $('menu').onclick=()=>{const b=$('bar');b.style.display=b.style.display==='flex'?'none':'flex';};
+  $('tp').onclick=()=>{const p=LM[+$('pl').value];teleport(p[1],p[2]);$('bar').style.display='none';};
+  $('ac').onclick=()=>{const p=LM[Math.floor(Math.random()*LM.length)];teleport(p[1],p[2]);toast('🎲 '+p[0]);$('bar').style.display='none';};
+  $('ql').onchange=()=>applyQ($('ql').value);
+  $('tb').onchange=()=>{S.eye=+$('tb').value;sv('eye',S.eye);};
+  const adj=k=>{if(S.mode==='fly')S.speed=clamp(S.speed*k,20,40000);else S.wm=clamp(S.wm*k,.5,4);
+    toast('Kecepatan '+(S.mode==='fly'?(S.speed*3.6).toFixed(0)+' km/j':'x'+S.wm.toFixed(1)));};
+  $('sl').onclick=$('sl2').onclick=()=>adj(1/1.8);$('sf').onclick=$('sf2').onclick=()=>adj(1.8);
+  const rn=$('rn');rn.addEventListener('touchstart',e=>{e.preventDefault();S.run=!S.run;rn.classList.toggle('on',S.run);},{passive:false});
+  rn.onclick=()=>{if(!touch){S.run=!S.run;rn.classList.toggle('on',S.run);}};
+  $('tm').onchange=()=>{const v=$('tm').value;S.todMode=v;if(v!=='auto')S.tod=+v;};
+  $('mb').style.display='block';$('mb').onclick=()=>openMP(true);
+  $('fm').onclick=toggleMode;
+  setMode('walk');
+}
+
+const MS=[];
+[['walk','Jalan kaki','m',[300,1500,5000],'🚶'],['run','Berlari','m',[200,1000,4000],'🏃'],['jumps','Melompat','kali',[10,50,200],'🦘'],
+ ['fly','Terbang','m',[2000,15000,100000],'✈'],['alt','Capai ketinggian','m',[500,3000,8849,12000],'⛰'],['lm','Temukan landmark','',[1,5,10,16],'📍'],
+ ['orbs','Kumpulkan orb','',[5,20,50],'✨'],['rings','Lewati cincin','',[6,18,48],'⭕'],['tele','Teleport','kali',[3,15],'🌀'],['time','Menjelajah','menit',[5,30],'⏱']]
+ .forEach(([k,n,u,gs,ic])=>gs.forEach((g,i)=>MS.push({id:k+g,k,t:ic+' '+n+' '+g.toLocaleString('id')+' '+u,g:k==='time'?g*60:g,xp:(i+1)*40})));
+LM.forEach(q=>MS.push({id:'v'+q[0],k:'v:'+q[0],t:'📍 Kunjungi '+q[0],g:1,xp:30}));
+const esc=x=>String(x).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const GR=[
+ {id:'w7',t:'🏛 Temukan 7 Keajaiban Dunia Baru',pts:[['Chichén Itzá',20.6843,-88.5678],['Christ the Redeemer',-22.9519,-43.2105],['Colosseum',41.8902,12.4922],['Tembok Besar China',40.4319,116.5704],['Machu Picchu',-13.1631,-72.545],['Petra',30.3285,35.4444],['Taj Mahal',27.1751,78.0421]]},
+ {id:'s7',t:'⛰ Seven Summits: puncak tertinggi tiap benua',r:900,pts:[['Everest, Asia (8.849 m)',27.9881,86.925],['Aconcagua, Amerika Selatan',-32.6532,-70.0109],['Denali, Amerika Utara',63.0692,-151.0063],['Kilimanjaro, Afrika',-3.0674,37.3556],['Elbrus, Eropa',43.3499,42.4453],['Vinson, Antarktika',-78.5254,-85.6161],['Puncak Jaya, Papua',-4.0833,137.1833]]},
+ {id:'in',t:'🇮🇩 Pesona Indonesia',pts:[['Monas, Jakarta',-6.1754,106.8272],['Candi Borobudur',-7.6079,110.2038],['Candi Prambanan',-7.752,110.4915],['Gunung Bromo',-7.9425,112.953],['Tanah Lot, Bali',-8.6212,115.0868],['Danau Toba',2.6845,98.8756],['Pulau Komodo',-8.55,119.49],['Wayag, Raja Ampat',-0.1736,130.0833]]},
+ {id:'sk',t:'🏙 Pencakar Langit Dunia',pts:[['Burj Khalifa',25.1972,55.2744],['Taipei 101',25.033,121.5654],['Shanghai Tower',31.2335,121.5055],['Menara Petronas',3.1579,101.7116],['Empire State Building',40.7484,-73.9857],['Lotte World Tower',37.5126,127.1025],['Willis Tower',41.8789,-87.6359]]},
+ {id:'ib',t:'🌆 Ikon Ibu Kota Dunia',pts:[['Big Ben, London',51.5007,-.1246],['Menara Eiffel, Paris',48.8584,2.2945],['Tokyo Tower',35.6586,139.7454],['Monumen Washington',38.8895,-77.0353],['Lapangan Merah, Moskow',55.7539,37.6208],['Kota Terlarang, Beijing',39.9163,116.3972],['Piramida Giza, Kairo',29.9792,31.1342]]},
+ {id:'am',t:'🌋 Alam Menakjubkan',pts:[['Grand Canyon',36.1069,-112.1129],['Air Terjun Niagara',43.0962,-79.0377],['Air Terjun Victoria',-17.9243,25.8572],['Gunung Fuji',35.3606,138.7274],['Matterhorn',45.9763,7.6586],['Uluru',-25.3444,131.0369],['Air Terjun Angel',5.9701,-62.5362]]},
+ {id:'sj',t:'🕌 Situs Suci dan Bersejarah',pts:[['Ka\'bah, Mekkah',21.4225,39.8262],['Basilika Santo Petrus',41.9022,12.4539],['Angkor Wat',13.4125,103.867],['Stonehenge',51.1789,-1.8262],['Hagia Sophia',41.0086,28.98],['Parthenon, Athena',37.9715,23.7267]]},
+ {id:'ek',t:'🧭 Tempat Paling Ekstrem',r:900,pts:[['Laut Mati (daratan terendah)',31.559,35.4732],['Pulau Paskah (Moai)',-27.1259,-109.2776],['Salar de Uyuni',-20.1338,-67.4891],['Santorini',36.4618,25.3753],['Malé, Maladewa',4.1755,73.5093],['Reykjavik, Islandia',64.1466,-21.9426]]}];
+const vis=new Set(JSON.parse(ld('vis','[]'))),GM={};
+const gv=id=>GM[id].pts.reduce((a,q,i)=>a+vis.has(id+'|'+i),0);
+function addG(g){GM[g.id]=g;if(!MS.find(m=>m.id===g.id))MS.push({id:g.id,k:'g:'+g.id,t:g.t,g:g.pts.length,xp:g.pts.length*35});}
+GR.forEach(addG);JSON.parse(ld('dy','[]')).forEach(addG);
+const CATS={'KFC':['🍗',5,'nwr["name"~"KFC",i]["amenity"="fast_food"]'],'McDonald':['🍔',3,'nwr["name"~"McDonald",i]["amenity"="fast_food"]'],
+ 'Starbucks':['☕',3,'nwr["name"~"Starbucks",i]'],'Indomaret':['🏪',5,'nwr["name"~"Indomaret",i]'],'Alfamart':['🏬',5,'nwr["name"~"Alfamart",i]'],
+ 'Masjid':['🕌',3,'nwr["amenity"="place_of_worship"]["religion"="muslim"]["name"]'],'Museum':['🏛',3,'nwr["tourism"="museum"]["name"]'],
+ 'Taman':['🌳',3,'nwr["leisure"="park"]["name"]'],'Rumah sakit':['🏥',3,'nwr["amenity"="hospital"]["name"]'],
+ 'Stasiun':['🚉',3,'nwr["railway"="station"]["name"]'],'Bandara':['✈',2,'nwr["aeroway"="aerodrome"]["name"]'],'Puncak gunung':['⛰',3,'node["natural"="peak"]["name"]']};
+const val=m=>m.k.startsWith('g:')?gv(m.k.slice(2)):m.k.startsWith('v:')?+found.has(m.k.slice(2)):m.k==='lm'?found.size:ST[m.k];
+const fmt=(m,v)=>m.k==='time'?Math.floor(v/60)+'/'+m.g/60:Math.floor(v)+'/'+m.g;
+const xp=()=>MS.reduce((a,m)=>a+(done.has(m.id)?m.xp:0),0);
+function chkMissions(){let best=null,br=-1;
+  for(const m of MS){if(done.has(m.id))continue;const v=val(m);
+    if(v>=m.g){done.add(m.id);sv('done',JSON.stringify([...done]));toast('✅ Misi selesai: '+m.t+' (+'+m.xp+' XP)');}
+    else if(v/m.g>br){br=v/m.g;best=m;}}
+  return best;}
+function openMP(o){$('mp').style.display=o?'block':'none';if(o)renderMP();}
+let openG=null,trk=[];
+async function ov(q){for(const u of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
+  try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q)});if(r.ok)return await r.json();}catch(e){}}return null;}
+async function nearMission(cat){
+  const b=$('dm'),[ic,n,f]=CATS[cat],[la,lo]=ll();if(b)b.textContent='Mencari…';
+  for(const R of [5000,15000,50000]){
+    const j=await ov(`[out:json][timeout:20];${f}(around:${R},${la},${lo});out center 60;`);
+    if(!j){if(b)b.textContent='Gagal, cek internet';return;}
+    const seen=new Set(),pts=[];
+    for(const x of j.elements){const a=x.lat??x.center?.lat,c=x.lon??x.center?.lon;if(a==null)continue;
+      const nm=(x.tags&&x.tags.name)||cat,k=nm+a.toFixed(3)+c.toFixed(3);if(seen.has(k))continue;seen.add(k);pts.push([nm,a,c]);}
+    pts.sort((p,q)=>Math.hypot(p[1]-la,p[2]-lo)-Math.hypot(q[1]-la,q[2]-lo));
+    if(pts.length>=n||R===50000){
+      if(!pts.length){if(b)b.textContent='Tidak ada '+cat+' dalam 50 km';return;}
+      const g={id:'dy'+Date.now(),t:ic+' Kunjungi '+Math.min(n,pts.length)+' '+cat+' berbeda',r:50,w:1,pts:pts.slice(0,n)};
+      const dy=JSON.parse(ld('dy','[]'));dy.push(g);sv('dy',JSON.stringify(dy));addG(g);openG=g.id;renderMP();trackG(g.id);return;}
+  }
+}
+function trackG(id){
+  trk.forEach(x=>x.rm());trk=[];const CP=Cesium.HeightReference.CLAMP_TO_3D_TILE;
+  GM[id].pts.forEach(q=>{
+    const e=viewer.entities.add({position:E.fromDegrees(q[2],q[1]),point:{pixelSize:14,color:Cesium.Color.fromCssColorString('#c77dff'),outlineColor:Cesium.Color.WHITE,outlineWidth:2,heightReference:CP,disableDepthTestDistance:1e5},
+      label:{text:q[0],font:'13px sans-serif',showBackground:true,pixelOffset:new Cesium.Cartesian2(0,-22),heightReference:CP,distanceDisplayCondition:new Cesium.DistanceDisplayCondition(0,4000),disableDepthTestDistance:1e5}});
+    const mk=mm?L.circleMarker([q[1],q[2]],{radius:6,color:'#fff',weight:1,fillColor:'#c77dff',fillOpacity:1,bubblingMouseEvents:false}).addTo(mm).on('click',()=>{if(big)pick(q[1],q[2],q[0]);}):null;
+    trk.push({rm(){viewer.entities.remove(e);if(mk)mm.removeLayer(mk);}});});
+  toast('Lokasi misi ditandai di dunia dan di peta kecil');
+}
+function renderMP(){
+  const x=xp();let h=`<b>🎯 Misi</b> · Level ${1+Math.floor(Math.sqrt(x/60))} · ${x} XP <button id="mx" style="float:right">✕</button><br>`+
+   `<button id="so">✨ Berburu Orb</button><button id="sr">⭕ Kursus Cincin</button><br>`+
+   `<select id="dc">${Object.keys(CATS).map(k=>`<option value="${k}">${CATS[k][0]} ${k}</option>`).join('')}</select><button id="dm">Buat misi di sekitarku</button><br>`;
+  for(const m of MS.slice().sort((a,b)=>done.has(a.id)-done.has(b.id)||(b.k[0]==='g')-(a.k[0]==='g'))){
+    const v=Math.min(val(m),m.g),d=done.has(m.id),g=GM[m.id];
+    h+=`<div class="mi ${d?'d':''}" ${g?`data-m="${m.id}" style="cursor:pointer"`:''}>${d?'✅ ':''}${esc(m.t)} <small>(${fmt(m,v)}) +${m.xp} XP${g?' ▾':''}</small><div class="pb"><i style="width:${v/m.g*100}%"></i></div></div>`;
+    if(g&&openG===m.id)h+=g.pts.map((q,i)=>`<div class="pt">${vis.has(m.id+'|'+i)?'✅':'⚪'} ${esc(q[0])} <button data-g="${m.id}" data-i="${i}">Pergi</button></div>`).join('')+`<div class="pt"><button data-t="${m.id}">📍 Tandai di peta</button></div>`;
+  }
+  const P=$('mp'),sy=P.scrollTop;P.innerHTML=h;P.scrollTop=sy;
+  $('mx').onclick=()=>openMP(false);$('so').onclick=()=>{spawnOrbs();openMP(false);};$('sr').onclick=()=>{spawnRings();openMP(false);};
+  $('dm').onclick=()=>nearMission($('dc').value);
+  P.querySelectorAll('[data-m]').forEach(e=>e.onclick=()=>{openG=openG===e.dataset.m?null:e.dataset.m;renderMP();});
+  P.querySelectorAll('[data-i]').forEach(e=>e.onclick=()=>{const q=GM[e.dataset.g].pts[+e.dataset.i];teleport(q[1],q[2]);openMP(false);});
+  P.querySelectorAll('[data-t]').forEach(e=>e.onclick=()=>{trackG(e.dataset.t);openMP(false);});
+}
+function enu(dx,dy,dz){return Cesium.Matrix4.multiplyByPoint(Cesium.Transforms.eastNorthUpToFixedFrame(S.pos),new E(dx,dy,dz),new E());}
+function clearTg(t){tg=tg.filter(o=>{if(o.t===t){viewer.entities.remove(o.e);if(o.mk&&mm)mm.removeLayer(o.mk);return false;}return true;});}
+function mkTg(t,pos,ent,col){
+  const c=C.fromCartesian(pos),la=D(c.latitude),lo=D(c.longitude);ent.position=pos;
+  const mk=mm?L.circleMarker([la,lo],{radius:5,color:'#fff',weight:1,fillColor:col,fillOpacity:1,interactive:false}).addTo(mm):null;
+  tg.push({t,e:viewer.entities.add(ent),pos,la,lo,mk});}
+function grab(o){tg=tg.filter(x=>x!==o);viewer.entities.remove(o.e);if(o.mk&&mm)mm.removeLayer(o.mk);
+  if(o.t==='r')ST.rings++;else ST.orbs++;toast(o.t==='r'?'⭕ Cincin ke-'+ST.rings:'✨ Orb ke-'+ST.orbs);}
+function checkRings(){for(const o of [...tg])if(o.t==='r'&&E.distanceSquared(S.pos,o.pos)<2025)grab(o);}
+function spawnOrbs(){
+  if(S.mode!=='walk')setMode('walk');clearTg('o');
+  for(let i=0;i<6;i++){const a=Math.random()*6.283,d=60+Math.random()*300;
+    mkTg('o',enu(Math.sin(a)*d,Math.cos(a)*d,0),{point:{pixelSize:20,color:Cesium.Color.GOLD,outlineColor:Cesium.Color.WHITE,outlineWidth:3,
+      heightReference:Cesium.HeightReference.CLAMP_TO_3D_TILE,disableDepthTestDistance:400}},'#ffb938');}
+  toast('✨ 6 orb muncul di sekitarmu, lihat titik emas di peta kecil');
+}
+function spawnRings(){
+  if(S.mode!=='fly')toggleMode();clearTg('r');
+  let a=S.h,x=0,y=0,z=60;
+  for(let i=0;i<6;i++){a+=(Math.random()-.5)*.6;x+=Math.sin(a)*260;y+=Math.cos(a)*260;z+=(Math.random()-.4)*40;
+    mkTg('r',enu(x,y,z),{ellipsoid:{radii:new E(26,26,26),material:Cesium.Color.GOLD.withAlpha(.5)}},'#ff3b30');}
+  toast('⭕ 6 cincin muncul, terbanglah menembusnya');
+}
+const FX={tint:new E(1,1,1),fogC:new E(.6,.75,.9),fog:3e-4,sat:1.12};
+const FX_FS=`
+uniform sampler2D colorTexture;
+uniform sampler2D depthTexture;
+uniform vec3 u_tint;
+uniform vec3 u_fogColor;
+uniform float u_fog;
+uniform float u_sat;
+in vec2 v_textureCoordinates;
+void main(){
+  vec4 c=texture(colorTexture,v_textureCoordinates);
+  float d=czm_readDepth(depthTexture,v_textureCoordinates);
+  vec3 rgb=c.rgb;
+  float l=dot(rgb,vec3(.299,.587,.114));
+  rgb=mix(vec3(l),rgb,u_sat);
+  rgb=(rgb-.5)*1.08+.5;
+  rgb*=u_tint;
+  if(d<.99999){
+    vec4 e=czm_windowToEyeCoordinates(gl_FragCoord.xy,d);
+    float dist=length(e.xyz/e.w);
+    rgb=mix(rgb,u_fogColor,1.-exp(-dist*u_fog));
+  }
+  out_FragColor=vec4(rgb,c.a);
+}`;
+let fx,fxFail=false;
+function initFx(sn){
+  sn.skyAtmosphere.saturationShift=.2;sn.skyAtmosphere.brightnessShift=.05;
+  fx=new Cesium.PostProcessStage({fragmentShader:FX_FS,uniforms:{u_tint:()=>FX.tint,u_fogColor:()=>FX.fogC,u_fog:()=>FX.fog,u_sat:()=>FX.sat}});
+  sn.postProcessStages.add(fx);
+  sn.renderError.addEventListener(()=>{if(fxFail)return;fxFail=true;fx.enabled=false;viewer.useDefaultRenderLoop=true;
+    document.querySelectorAll('.cesium-widget-errorPanel').forEach(e=>e.remove());toast('Efek grafis dimatikan, perangkat tidak mendukung');});
+}
+function updateFx(dt){
+  if(S.todMode==='auto')S.tod=(S.tod+dt/90)%24;
+  const day=Math.sin((S.tod-6)/24*6.2832),g=(1-clamp(Math.abs(day)*3,0,1))*.8,lt=clamp(day*1.5+.45,.16,1),nf=clamp(.5-day*1.5,0,1);
+  const mx=(a,b,t)=>a+(b-a)*t,G=[1.1,.93,.8],N=[.72,.82,1.08],F0=[.62,.76,.92],FG=[1,.74,.52],FN=[.03,.05,.1];
+  E.fromArray([0,1,2].map(i=>mx(mx(1,G[i],g),N[i],nf)*lt),0,FX.tint);
+  E.fromArray([0,1,2].map(i=>mx(mx(F0[i],FG[i],g),FN[i],nf)),0,FX.fogC);
+  const h=Math.max(0,viewer.camera.positionCartographic.height-(S.ground||0));
+  FX.fog=(S.mode==='walk'?4e-4:2.5e-4)/(1+h/400);
+}
+
+let mm,pm,tm,big=false,target=null;
+const ll=()=>{const c=C.fromCartesian(S.pos);return [D(c.latitude),D(c.longitude)];};
+function pick(lat,lon,name){
+  target=L.latLng(lat,lon);
+  if(tm)tm.setLatLng(target);else tm=L.circleMarker(target,{radius:9,color:'#fff',weight:2,fillColor:'#ff3b30',fillOpacity:1,bubblingMouseEvents:false}).addTo(mm);
+  $('mmgo').disabled=false;$('mmh').textContent=String(name).slice(0,70);
+}
+async function search(q){
+  const m=q.match(/^\s*(-?\d+(\.\d+)?)\s*[, ]\s*(-?\d+(\.\d+)?)\s*$/);
+  if(m){pick(+m[1],+m[3],'Koordinat');mm.setView(target,14,{animate:false});return;}
+  if(!q.trim())return;
+  $('mmr').textContent='Mencari…';
+  try{
+    const j=await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=6&accept-language=id&q='+encodeURIComponent(q))).json();
+    $('mmr').innerHTML='';if(!j.length){$('mmr').textContent='Tidak ditemukan';return;}
+    j.forEach(x=>{const d=document.createElement('div');d.textContent=x.display_name;
+      d.onclick=()=>{pick(+x.lat,+x.lon,x.display_name);mm.setView(target,14,{animate:false});$('mmr').innerHTML='';};$('mmr').appendChild(d);});
+  }catch(e){$('mmr').textContent='Pencarian gagal, cek internet';}
+}
+function initMini(){
+  if(typeof L==='undefined')return;
+  $('mm').style.display='block';
+  mm=L.map('mmap',{zoomControl:false,attributionControl:false,zoomSnap:.5,worldCopyJump:true});
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(mm);
+  L.control.attribution({prefix:false}).addTo(mm);L.control.zoom({position:'bottomright'}).addTo(mm);
+  const p=ll();mm.setView(p,15);
+  pm=L.marker(p,{interactive:false,icon:L.divIcon({className:'',iconSize:[22,22],iconAnchor:[11,11],
+    html:'<div id="pa" style="font-size:22px;line-height:22px;text-align:center;color:#ff3b30;text-shadow:0 0 3px #fff">▲</div>'})}).addTo(mm);
+  lmk=LM.map((q,i)=>L.circleMarker([q[1],q[2]],{radius:7,color:'#fff',weight:2,fillColor:found.has(q[0])?'#ffb938':'#2f9bd6',fillOpacity:1,bubblingMouseEvents:false})
+    .addTo(mm).on('click',()=>{if(big)pick(q[1],q[2],q[0]);else setBig(true);}));
+  mm.on('click',e=>{if(!big)setBig(true);else pick(e.latlng.lat,e.latlng.lng,e.latlng.lat.toFixed(4)+', '+e.latlng.lng.toFixed(4));});
+  $('mmgo').onclick=()=>{if(!target)return;teleport(target.lat,target.lng);setBig(false);toast('Teleport berhasil');};
+  $('mmx').onclick=()=>setBig(false);
+  $('mms').onclick=()=>search($('mmq').value);
+  $('mmq').onkeydown=e=>{if(e.key==='Enter')search($('mmq').value);};
+  setBig(false);
+}
+function setBig(b){
+  if(!mm)return;
+  big=b;$('mm').classList.toggle('big',b);
+  if(b&&document.exitPointerLock)document.exitPointerLock();
+  for(const h of ['dragging','touchZoom','doubleClickZoom','scrollWheelZoom','boxZoom','keyboard'])mm[h][b?'enable':'disable']();
+  mm.invalidateSize();mm.setView(ll(),b?12:15,{animate:false});
+  if(!b){if(tm){mm.removeLayer(tm);tm=null;}target=null;$('mmgo').disabled=true;$('mmr').innerHTML='';$('mmq').blur();}
+  $('mmh').textContent='Ketuk peta atau penanda untuk memilih tujuan';
+}
+function mmUpdate(lat,lon){
+  if(!mm)return;
+  pm.setLatLng([lat,lon]);
+  const a=document.getElementById('pa');if(a)a.style.transform='rotate('+D(S.h)+'deg)';
+  if(!big)mm.panTo([lat,lon],{animate:false});
+}
+
+$('key').value=ld('key','');
+$('go').onclick=async()=>{
+  const k=$('key').value.trim();
+  if(!k){$('err').textContent='Isi dulu token Cesium ion kamu.';return;}
+  $('go').disabled=true;$('err').textContent='Menghubungkan…';
+  try{sv('key',k);await start(k);$('ov').style.display='none';$('info').style.display='block';}
+  catch(e){$('go').disabled=false;$('err').textContent='Gagal memuat: '+(e.message||e)+' (cek token dan aset Google Photorealistic 3D Tiles di akun Cesium ion)';console.error(e);}
+};
+</script>
+</body>
+</html>
